@@ -27,7 +27,21 @@ CHECKS = [
     ("堆术语", r"(赋能|抓手|闭环|链路|颗粒度|抓手|对齐颗粒度|方法论)", 1, "为显专业堆黑话(真术语可留)"),
 ]
 
+def strip_quoted(text: str) -> str:
+    """剥掉引用/示例/代码,只留真正在'用'的正文。
+    引号里的、代码块里的坏例子是'提及'不是'使用',不该算 AI 味。
+    这样一篇讲 AI 味的文章(满是引用示例)不会被自己误判。"""
+    text = re.sub(r"```.*?```", " ", text, flags=re.DOTALL)      # 围栏代码块
+    text = re.sub(r"`[^`]*`", " ", text)                          # 行内代码
+    text = re.sub(r"<table>.*?</table>", " ", text, flags=re.DOTALL | re.IGNORECASE)  # 对照表(常放before示例)
+    # 各种成对引号内的内容
+    for a, b in [('"', '"'), ("'", "'"), ("“", "”"), ("‘", "’"),
+                 ("「", "」"), ("『", "』"), ("《", "》")]:
+        text = re.sub(re.escape(a) + r"[^" + re.escape(a + b) + r"\n]{0,80}?" + re.escape(b), " ", text)
+    return text
+
 def analyze(text: str):
+    text = strip_quoted(text)
     hits, penalty = [], 0
     for name, pat, w, note in CHECKS:
         found = re.findall(pat, text)
